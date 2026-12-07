@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Type play</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Pop-Art 发泡材质生成器</title>
+    <style>
+        :root {
+            --bg: #d4d5d0; 
+            --panel: #000000; 
+            --text: #ffffff;  
+            --border: #333333; 
+            --accent: #ffffff; 
+        }
+
+/* 全局盒模型与排版 */
+html { box-sizing: border-box; }
+*, *:before, *:after { box-sizing: inherit; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0; 
+    display: flex;
+    align-items: stretch;     
+    height: 100vh; 
+    overflow: hidden; 
+}
+
+/* 左侧面板布局 */
+.controls {
+    background: var(--panel);
+    padding: 25px;
+    width: 100%;
+    max-width: 330px; 
+    flex-shrink: 0; 
+    border: none; 
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column; 
+}
+
+/* 右侧画布布局 */
+.canvas-area {
+    flex: 1; 
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow: hidden; 
+    min-height: 0;
+    min-width: 0;
+}
+
+canvas {
+    background: #ffffff;
+    border: none; 
+    display: block;
+    cursor: default; 
+    flex-shrink: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -ms-touch-action: none;
+    touch-action: none; 
+}
+
+.control-group { margin-bottom: 14px; width: 100%; }
+.color-row { display: flex; width: 100%; gap: 8px;}
+.color-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.color-col > span { margin-bottom: 4px; font-size: 11px; color: #a1a1aa; }
+
+.control-group label, .control-group .group-title {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem; 
+    font-weight: 600;
+    margin-bottom: 6px; 
+    color: #ffffff; 
+}
+
+/* 统一的滑块样式 */
+input[type="range"] { 
+    -webkit-appearance: none; 
+    appearance: none;
+    width: 100%; 
+    cursor: pointer; 
+    background: transparent; 
+    margin: 4px 0; 
+    outline: none;
+    --range-progress: 50%; 
+}
+input[type="range"]::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 4px; 
+    background: linear-gradient(to right, var(--accent) var(--range-progress, 0%), var(--border) var(--range-progress, 0%));
+    border-radius: 2px;
+}
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 14px; 
+    width: 14px;  
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    margin-top: -5px; 
+    box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+input[type="range"]::-moz-range-track { width: 100%; height: 4px; background: var(--border); border-radius: 2px; }
+input[type="range"]::-moz-range-progress { background: var(--accent); height: 4px; border-radius: 2px; }
+input[type="range"]::-moz-range-thumb { height: 14px; width: 14px; border: none; border-radius: 50%; background: var(--accent); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+
+/* 自定义取色器 */
+.color-input-wrapper {
+    display: flex; align-items: center; border: 1px solid var(--border); border-radius: 0; 
+    overflow: hidden; background: #111111; height: 22px; width: 100%;
+}
+.color-input-wrapper input[type="color"] { 
+    -webkit-appearance: none; width: 22px; height: 100%; cursor: pointer; border: none; padding: 0; background: none; 
+}
+.color-input-wrapper input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.color-input-wrapper input[type="color"]::-webkit-color-swatch { border: none; border-right: 1px solid var(--border); border-radius: 0; }
+.color-input-wrapper input[type="text"] {
+    flex: 1; width: 100%; height: 100%; margin: 0; border: none; outline: none; padding: 0; 
+    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
+    color: #ffffff; background: transparent; text-align: center; line-height: 22px; min-width: 0;
+}
+
+button, .upload-btn {
+    display: block; width: 100%; background: var(--accent); color: #000000;
+    border: none; padding: 12px; font-weight: 600; font-size: 0.9rem; 
+    cursor: pointer; text-align: center; margin-top: 10px; margin-bottom: 16px; transition: 0.2s;
+}
+
+button:not(#btnRandomColor):hover, .upload-btn:hover { background: #e4e4e7 !important; color: #000000 !important; }
+button:disabled { opacity: 1; cursor: wait; }
+input[type="file"] { display: none; }
+.val { color: var(--accent); font-family: monospace; font-size: 0.9rem; font-weight: 600;}
+
+.preview-box {
+    width: 100%; height: 120px; margin-bottom: 16px; display: flex; align-items: center; justify-content: center;
+    background: #27272a; border: none; overflow: hidden; flex-shrink: 0; position: relative;
+}
+.preview-box img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* X图标靠右居中显示 */
+#clearImg {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer; 
+    color: #a1a1aa; 
+    font-size: 0.9rem; 
+    font-weight: normal; 
+}
+#clearImg:hover { color: #000000; }
+
+.export-wrapper { margin-top: auto; padding-top: 10px; }
+.export-title { font-size: 0.9rem; font-weight: 600; color: #ffffff; margin-bottom: 8px; }
+.download-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.download-group button { margin-top: 0; font-weight: 400; margin-bottom: 0;}
+</style>
+</head>
+<body>
+<!-- UI控制面板 -->
+<div class="controls">
+    <div class="preview-box" id="previewBox">
+        <span id="previewText" style="color: #a1a1aa; font-size: 0.9rem; font-weight: 600;">Image Preview</span>
+        <img id="previewImg" alt="Image Preview" style="display: none;">
+    </div>
+
+    <label class="upload-btn" style="position: relative;">
+        <span id="uploadText">上传图片 Upload</span>
+        <span id="fileName" style="display: none;"></span>
+        <span id="clearImg" style="display: none;" title="取消当前图片">✕</span>
+        <input type="file" id="imageUpload" accept="image/*">
+    </label>
+
+    <div class="control-group">
+        <div class="group-title">
+            <span>颜色设置 (Colors)</span>
+        </div>
+        <div class="color-row">
+            <div class="color-col">
+                <span>顶面(Top)</span>
+                <div class="color-input-wrapper">
+                    <input type="color" id="colorCore" value="#FF3399">
+                    <input type="text" id="colorCoreText" value="#FF3399" maxlength="7">
+                </div>
+            </div>
+            <div class="color-col">
+                <span>侧面(Side)</span>
+                <div class="color-input-wrapper">
+                    <input type="color" id="colorSide" value="#006633">
+                    <input type="text" id="colorSideText" value="#006633" maxlength="7">
+                </div>
+            </div>
+            <div class="color-col">
+                <span>背景(Bg)</span>
+                <div class="color-input-wrapper">
+                    <input type="color" id="colorBg" value="#0078FF">
+                    <input type="text" id="colorBgText" value="#0078FF" maxlength="7">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label><span>图形阀值 (Threshold)</span> <span class="val" id="v_graphicThresh">220</span></label>
+        <input type="range" id="graphicThresh" min="0" max="255" value="220">
+    </div>
+
+    <div class="control-group">
+        <label><span>边缘平滑度 (Edge Smooth)</span> <span class="val" id="v_edgeSmooth">35</span></label>
+        <input type="range" id="edgeSmooth" min="0" max="100" value="35">
+    </div>
+
+    <div class="control-group">
+        <label><span>几何融合 (Simplify)</span> <span class="val" id="v_smoothCurve">1</span></label>
+        <input type="range" id="smoothCurve" min="1" max="150" value="1">
+    </div>
+
+    <div class="control-group">
+        <label><span>立体发泡膨胀感 (Volume)</span> <span class="val" id="v_volume">130</span></label>
+        <input type="range" id="volume" min="20" max="250" value="130">
+    </div>
+
+    <div class="control-group">
+        <label><span>边缘抖动与阴影对比</span> <span class="val" id="v_butter">60</span></label>
+        <input type="range" id="butter" min="0" max="100" value="60">
+    </div>
+
+    <div class="control-group">
+        <label><span>光影角度 (Light Angle)</span> <span class="val" id="v_lightAngle">324°</span></label>
+        <input type="range" id="lightAngle" min="0" max="360" value="324">
+    </div>
+
+    <div class="export-wrapper">
+        <div class="export-title">Export 导出</div>
+        <div class="download-group">
+            <button id="btnJpg">JPG</button>
+            <button id="btnPng">PNG</button> 
+            <button id="btnRandomColor" title="开启随机色彩模式" style="grid-column: 1 / -1; background: #27272a; color: #ffffff;">随机配色 Random Color</button>
+        </div>
+    </div>
+</div>
+
+<div class="canvas-area" id="canvasArea">
+    <canvas id="mainCanvas" width="1200" height="1600"></canvas>
+</div>
+
+<script>
+    // ---------- 兼容性 ----------
+    (function () {
+        var types = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
+        types.forEach(function (T) {
+            if (!T.prototype.fill) {
+                T.prototype.fill = function (value, start, end) {
+                    var len = this.length;
+                    var s = start === undefined ? 0 : (start < 0 ? Math.max(len + start, 0) : Math.min(start, len));
+                    var e = end === undefined ? len : (end < 0 ? Math.max(len + end, 0) : Math.min(end, len));
+                    for (; s < e; s++) this[s] = value;
+                    return this;
+                };
+            }
+        });
+    })();
+
+    const DOM = {
+        canvasArea: document.getElementById('canvasArea'),
+        graphicThresh: document.getElementById('graphicThresh'),
+        edgeSmooth: document.getElementById('edgeSmooth'),
+        smoothCurve: document.getElementById('smoothCurve'),
+        volume: document.getElementById('volume'),
+        butter: document.getElementById('butter'),
+        lightAngle: document.getElementById('lightAngle'),
+        colorBg: document.getElementById('colorBg'),
+        colorCore: document.getElementById('colorCore'),
+        colorSide: document.getElementById('colorSide'),
+        colorCoreText: document.getElementById('colorCoreText'),
+        colorSideText: document.getElementById('colorSideText'),
+        colorBgText: document.getElementById('colorBgText'),
+        
+        previewBox: document.getElementById('previewBox'),
+        previewText: document.getElementById('previewText'),
+        previewImg: document.getElementById('previewImg'),
+        uploadText: document.getElementById('uploadText'),
+        fileName: document.getElementById('fileName'),
+        clearImg: document.getElementById('clearImg'),
+        canvas: document.getElementById('mainCanvas'),
+        imageUpload: document.getElementById('imageUpload'),
+        btnJpg: document.getElementById('btnJpg'),
+        btnPng: document.getElementById('btnPng'),
+        btnRandomColor: document.getElementById('btnRandomColor')
+    };
+
+    const canvas = DOM.canvas;
+    const ctx = canvas.getContext('2d');
+    let originalImage = new Image();
+    let imageVersion = 0;      
+    let cacheMain = {};        
+    let rafPending = false;
+    let currentObjectURL = null;   
+    let moveX = 0, moveY = 0;                     
+
+    function scheduleRender() {
+        if (!originalImage.src || rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => { rafPending = false; renderEffect(); });
+    }
+
+    function updateRangeProgress(el) {
+        const min = parseFloat(el.min) || 0, max = parseFloat(el.max) || 100, val = parseFloat(el.value);
+        el.style.setProperty('--range-progress', (((val - min) / (max - min)) * 100) + '%');
+    }
+
+    ['graphicThresh', 'edgeSmooth', 'smoothCurve', 'volume', 'butter', 'lightAngle'].forEach(id => {
+        const el = DOM[id];
+        updateRangeProgress(el);
+        el.addEventListener('input', (e) => {
+            updateRangeProgress(e.target);
+            document.getElementById('v_' + id).innerText = e.target.value + (id === 'lightAngle' ? '°' : '');
+            if(originalImage.src) scheduleRender();
+        });
+    });
+
+    function applyColorChange(colorEl) {
+        if (colorEl.id === 'colorBg') composeCanvas();
+        else if (originalImage.src) scheduleRender();
+    }
+    function handleColorInput(colorEl, textEl) { textEl.value = colorEl.value.toUpperCase(); applyColorChange(colorEl); }
+    function handleTextInput(textEl, colorEl) {
+        let val = textEl.value.trim();
+        if (val.charAt(0) !== '#') val = '#' + val;
+        if (/^#[0-9A-F]{6}$/i.test(val)) { colorEl.value = val; applyColorChange(colorEl); }
+    }
+
+    DOM.colorCore.addEventListener('input', () => handleColorInput(DOM.colorCore, DOM.colorCoreText));
+    DOM.colorCoreText.addEventListener('input', () => handleTextInput(DOM.colorCoreText, DOM.colorCore));
+    DOM.colorSide.addEventListener('input', () => handleColorInput(DOM.colorSide, DOM.colorSideText));
+    DOM.colorSideText.addEventListener('input', () => handleTextInput(DOM.colorSideText, DOM.colorSide));
+    DOM.colorBgText.addEventListener('input', () => handleTextInput(DOM.colorBgText, DOM.colorBg));
+    DOM.colorBg.addEventListener('input', () => handleColorInput(DOM.colorBg, DOM.colorBgText));
+
+    DOM.imageUpload.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        let nameStr = file.name.substring(0, file.name.lastIndexOf('.'));
+        if (nameStr.length > 8) nameStr = nameStr.substring(0, 8) + '...';
+        const url = (window.URL || window.webkitURL).createObjectURL(file);
+
+        originalImage.onload = () => {
+            if (currentObjectURL && currentObjectURL !== url) (window.URL || window.webkitURL).revokeObjectURL(currentObjectURL);
+            currentObjectURL = url;
+            imageVersion++; moveX = 0; moveY = 0;
+            DOM.previewBox.style.display = 'flex'; DOM.previewText.style.display = 'none'; 
+            DOM.previewImg.style.display = 'block'; DOM.previewImg.src = url;
+            DOM.uploadText.style.display = 'none'; DOM.fileName.innerText = nameStr;
+            DOM.fileName.style.display = 'inline'; DOM.clearImg.style.display = 'block'; 
+            canvas.style.cursor = 'grab';
+
+            try { 
+                renderEffect(); 
+            } catch (err) { 
+                alert('图片过大或浏览器内存不足，请换图重试'); 
+            }
+        };
+        originalImage.src = url;
+    });
+
+    DOM.clearImg.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        originalImage.removeAttribute('src'); DOM.imageUpload.value = ''; imageVersion++; moveX = 0; moveY = 0; hasLayer = false;
+        if (currentObjectURL) { (window.URL || window.webkitURL).revokeObjectURL(currentObjectURL); currentObjectURL = null; }
+        DOM.previewImg.style.display = 'none'; DOM.previewImg.removeAttribute('src'); DOM.previewText.style.display = 'block';
+        DOM.fileName.style.display = 'none'; DOM.clearImg.style.display = 'none'; DOM.uploadText.style.display = 'inline';
+        canvas.style.cursor = 'default'; composeCanvas();
+    });
+
+    DOM.btnJpg.addEventListener('click', () => downloadImage('jpg'));
+    DOM.btnPng.addEventListener('click', () => downloadImage('png'));
+
+    function hexToRgb(hex) {
+        const match = hex.replace('#','').match(/.{1,2}/g);
+        return [parseInt(match[0],16), parseInt(match[1],16), parseInt(match[2],16)];
+    }
+
+    DOM.btnRandomColor.addEventListener('click', () => {
+        const FASHION_PALETTES = [
+            ['#0078FF', '#FF3399', '#006633'], 
+            ['#FFD400', '#FF2E4D', '#3A2BFF'], 
+            ['#2DE2A6', '#FF3D81', '#6A2CFF'],
+            ['#19E0C4', '#FFE135', '#FF2E63'],
+            ['#FF8FCF', '#B6FF2B', '#1E3CFF'],
+            ['#2b4bff', '#ff3d81', '#ffd400'],
+            ['#ff4d2e', '#00c2ff', '#a95bff']
+        ];
+        let p;
+        let currentBg = DOM.colorBg.value.toUpperCase();
+        
+        do {
+            p = FASHION_PALETTES[Math.floor(Math.random() * FASHION_PALETTES.length)];
+        } while (p[0].toUpperCase() === currentBg);
+        
+        DOM.colorBg.value = p[0]; DOM.colorCore.value = p[1]; DOM.colorSide.value = p[2];
+        DOM.colorBgText.value = p[0].toUpperCase(); DOM.colorCoreText.value = p[1].toUpperCase(); DOM.colorSideText.value = p[2].toUpperCase();
+        if(originalImage.src) scheduleRender(); else { ctx.fillStyle = p[0]; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    });
+
+    // =============================
+    // 3D 发泡物理高度场 + Pop-Art 两色调光影着色引擎
+    // =============================
+
+    const P = new Uint8Array(512);
+    for(let i=0; i<256; i++) {
+        let h = Math.imul(i + 1, 0x9E3779B1); h ^= h >>> 15; h = Math.imul(h, 0x85EBCA77); h ^= h >>> 13;
+        P[i] = h & 255; P[i+256] = P[i];
+    }
+    
+    function ensureNoise(cache, outW, outH) {
+        const nkey = outW;
+        if (cache.nkey === nkey && cache.N1 && cache.N1.length === outW * outH) return;
+        
+        const s = outW / 1200, size = outW * outH;
+        let N1 = cache.N1, N2 = cache.N2, N3 = cache.N3;
+        if (!N1 || N1.length !== size) {
+            N1 = new Float32Array(size);
+            N2 = new Float32Array(size);
+            N3 = new Float32Array(size);
+        }
+        fillNoise(N1, outW, outH, 0.15 / s);
+        fillNoise(N2, outW, outH, 0.45 / s); 
+        fillNoise(N3, outW, outH, 1.4 / s); 
+        
+        cache.nkey = nkey; cache.N1 = N1; cache.N2 = N2; cache.N3 = N3;
+    }
+
+    function fillNoise(out, W, H, f) {
+        for (let y = 0; y < H; y++) {
+            const fy0 = y * f, iy = fy0 | 0, fy = fy0 - iy;
+            const v = fy * fy * (3.0 - 2.0 * fy);
+            const iy0 = iy & 255, rowA = P[iy0], rowB = P[iy0 + 1];
+            const o = y * W;
+            for (let x = 0; x < W; x++) {
+                const fx0 = x * f, ix = fx0 | 0, fx = fx0 - ix;
+                const u = fx * fx * (3.0 - 2.0 * fx);
+                const i0 = ix & 255;
+                const a = P[i0 + rowA], b = P[i0 + 1 + rowA], c = P[i0 + rowB], d = P[i0 + 1 + rowB];
+                out[o + x] = (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) / 255.0;
+            }
+        }
+    }
+
+    function boxBlur(src, W, H, r, passes) {
+        const out = new Float32Array(src), tmp = new Float32Array(W * H), colSum = new Float64Array(W);
+        for (let pass = 0; pass < passes; pass++) {
+            for (let y = 0; y < H; y++) {
+                const o = y * W; let sum = 0; const lim = r < W ? r : W;
+                for (let i = 0; i < lim; i++) sum += out[o + i];
+                for (let x = 0; x < W; x++) {
+                    const add = x + r; if (add < W) sum += out[o + add];
+                    const sub = x - r - 1; if (sub >= 0) sum -= out[o + sub];
+                    const hi = add < W ? add : W - 1, lo = x - r > 0 ? x - r : 0;
+                    tmp[o + x] = sum / (hi - lo + 1);
+                }
+            }
+            colSum.fill(0); const limY = r < H ? r : H;
+            for (let i = 0; i < limY; i++) { const o = i * W; for (let x = 0; x < W; x++) colSum[x] += tmp[o + x]; }
+            for (let y = 0; y < H; y++) {
+                const addY = y + r; if (addY < H) { const o = addY * W; for (let x = 0; x < W; x++) colSum[x] += tmp[o + x]; }
+                const subY = y - r - 1; if (subY >= 0) { const o = subY * W; for (let x = 0; x < W; x++) colSum[x] -= tmp[o + x]; }
+                const hiY = addY < H ? addY : H - 1, loY = y - r > 0 ? y - r : 0, inv = 1.0 / (hiY - loY + 1), o = y * W;
+                for (let x = 0; x < W; x++) out[o + x] = colSum[x] * inv;
+            }
+        }
+        return out;
+    }
+
+    const MS_SEG = [ [], [[0,3]], [[1,0]], [[1,3]], [[2,1]], [[0,1],[2,3]], [[2,0]], [[2,3]], [[3,2]], [[0,2]], [[1,2],[3,0]], [[1,2]], [[3,1]], [[0,1]], [[3,0]], [] ];
+    const MS_OUT = new Int8Array(32).fill(-1);
+    const MS_IN = new Int8Array(64).fill(-1);
+    for (let c = 0; c < 16; c++) { MS_SEG[c].forEach((seg, si) => { MS_IN[c * 4 + seg[0]] = si; MS_OUT[c * 2 + si] = seg[1]; }); }
+
+    function traceContours(mask, W, H) {
+        const loops = []; const PW = W + 2, CW = W + 1, CH = H + 1; const pm = new Uint8Array(PW * (H + 2));
+        for (let y = 0; y < H; y++) { const r = (y + 1) * PW + 1, m = y * W; for (let x = 0; x < W; x++) pm[r + x] = mask[m + x]; }
+        const cases = new Uint8Array(CW * CH);
+        for (let cy = 0; cy < CH; cy++) { for (let cx = 0; cx < CW; cx++) { const b = cy * PW + cx; cases[cy * CW + cx] = pm[b] | (pm[b + 1] << 1) | (pm[b + PW + 1] << 2) | (pm[b + PW] << 3); } }
+        const visited = new Uint8Array(CW * CH);
+        for (let cy0 = 0; cy0 < CH; cy0++) {
+            for (let cx0 = 0; cx0 < CW; cx0++) {
+                const ci0 = cy0 * CW + cx0, c0 = cases[ci0];
+                if (c0 === 0 || c0 === 15) continue;
+                const nseg = (c0 === 5 || c0 === 10) ? 2 : 1;
+                for (let s0 = 0; s0 < nseg; s0++) {
+                    if (visited[ci0] & (1 << s0)) continue;
+                    let cx = cx0, cy = cy0, si = s0; const xs = [], ys = [];
+                    while (true) {
+                        const ci = cy * CW + cx; visited[ci] |= (1 << si); const out = MS_OUT[cases[ci] * 2 + si];
+                        if (out === 0) { xs.push(cx - 0.5); ys.push(cy - 1); } else if (out === 1) { xs.push(cx); ys.push(cy - 0.5); } else if (out === 2) { xs.push(cx - 0.5); ys.push(cy); } else { xs.push(cx - 1); ys.push(cy - 0.5); }
+                        if (out === 0) cy -= 1; else if (out === 1) cx += 1; else if (out === 2) cy += 1; else cx -= 1;
+                        if (cx < 0 || cx >= CW || cy < 0 || cy >= CH) break;
+                        const nci = cy * CW + cx, nsi = MS_IN[cases[nci] * 4 + ((out + 2) & 3)];
+                        if (nsi < 0 || (visited[nci] & (1 << nsi))) break;
+                        si = nsi;
+                    }
+                    if (xs.length >= 3) loops.push({ xs, ys });
+                }
+            }
+        }
+        return loops;
+    }
+
+    function smoothLoop(xs, ys, iterations) {
+        const n = xs.length; if (n < 4) return;
+        const tempX = new Float32Array(n), tempY = new Float32Array(n);
+        for (let iter = 0; iter < iterations; iter++) {
+            for (let i = 0; i < n; i++) { const prev = i === 0 ? n - 1 : i - 1, next = i === n - 1 ? 0 : i + 1; tempX[i] = (xs[prev] + xs[i] * 2 + xs[next]) / 4; tempY[i] = (ys[prev] + ys[i] * 2 + ys[next]) / 4; }
+            for (let i = 0; i < n; i++) { xs[i] = tempX[i]; ys[i] = tempY[i]; }
+        }
+    }
+
+    function simplifyOpen(xs, ys, eps) {
+        const n = xs.length, keep = new Uint8Array(n); keep[0] = 1; keep[n - 1] = 1; const stack = [0, n - 1];
+        while (stack.length) {
+            const b = stack.pop(), a = stack.pop(); if (b - a < 2) continue;
+            const ax = xs[a], ay = ys[a], dx = xs[b] - ax, dy = ys[b] - ay, len = Math.sqrt(dx * dx + dy * dy);
+            let maxD = -1, maxI = -1;
+            for (let i = a + 1; i < b; i++) {
+                const d = len > 0 ? Math.abs(dy * (xs[i] - ax) - dx * (ys[i] - ay)) / len : Math.hypot(xs[i] - ax, ys[i] - ay);
+                if (d > maxD) { maxD = d; maxI = i; }
+            }
+            if (maxD > eps) { keep[maxI] = 1; stack.push(a, maxI, maxI, b); }
+        }
+        const idx = []; for (let i = 0; i < n; i++) if (keep[i]) idx.push(i); return idx;
+    }
+
+    function simplifyClosed(xs, ys, eps) {
+        const n = xs.length; if (n < 4 || eps <= 0) return { xs, ys };
+        let k = 0, best = -1;
+        for (let i = 1; i < n; i++) { const d = (xs[i] - xs[0]) * (xs[i] - xs[0]) + (ys[i] - ys[0]) * (ys[i] - ys[0]); if (d > best) { best = d; k = i; } }
+        const ax = xs.slice(0, k + 1), ay = ys.slice(0, k + 1), bx = xs.slice(k).concat([xs[0]]), by = ys.slice(k).concat([ys[0]]);
+        const ia = simplifyOpen(ax, ay, eps), ib = simplifyOpen(bx, by, eps), ox = [], oy = [];
+        for (const i of ia) { ox.push(ax[i]); oy.push(ay[i]); }
+        for (let j = 1; j < ib.length - 1; j++) { ox.push(bx[ib[j]]); oy.push(by[ib[j]]); }
+        return { xs: ox, ys: oy };
+    }
+
+    let smoothCanvas = null, smoothCtx = null;
+    function smoothSubjectMask(mask, W, H, eps, fullW, aaMaskOut) {
+        const size = W * H, loops = traceContours(mask, W, H), minArea = 40 * (fullW / 600) * (fullW / 600);
+        if (!smoothCanvas) smoothCanvas = document.createElement('canvas');
+        if (smoothCanvas.width !== W || smoothCanvas.height !== H) { smoothCanvas.width = W; smoothCanvas.height = H; smoothCtx = smoothCanvas.getContext('2d', { willReadFrequently: true }); }
+        else { smoothCtx.clearRect(0, 0, W, H); }
+        const g = smoothCtx; g.fillStyle = '#000'; g.beginPath();
+        for (const loop of loops) {
+            let area = 0; const n0 = loop.xs.length;
+            for (let i = 0; i < n0; i++) { const j = (i + 1) % n0; area += loop.xs[i] * loop.ys[j] - loop.xs[j] * loop.ys[i]; }
+            if (Math.abs(area) / 2 < minArea) continue;
+            smoothLoop(loop.xs, loop.ys, 4);
+            const poly = simplifyClosed(loop.xs, loop.ys, eps), n = poly.xs.length;
+            if (n < 3) continue;
+            const px = poly.xs, py = poly.ys; g.moveTo((px[n - 1] + px[0]) / 2, (py[n - 1] + py[0]) / 2);
+            for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.quadraticCurveTo(px[i], py[i], (px[i] + px[j]) / 2, (py[i] + py[j]) / 2); }
+            g.closePath();
+        }
+        g.fill('evenodd');
+        const d = g.getImageData(0, 0, W, H).data;
+        for (let i = 0; i < size; i++) { const alpha = d[i * 4 + 3]; mask[i] = alpha > 0 ? 1 : 0; if (aaMaskOut) aaMaskOut[i] = alpha; }
+    }
+
+    // 新增 baseW 参数以在导出高清时追踪原始预览的肌理尺寸
+    function renderFoamSync(outW, outH, cache, release, baseW = outW) {
+        const s = outW / 1200, size = outW * outH;
+        const previewS = baseW / 1200;       // 预览网格强度因子（锁定物理引擎肌理的一致性）
+        const grainScale = outW / baseW;     // 噪点尺寸放大倍数
+        
+        const thresh = Math.min(254, parseInt(DOM.graphicThresh.value));
+        const edgeSmooth = parseInt(DOM.edgeSmooth.value);
+        const smoothCurve = parseInt(DOM.smoothCurve.value);
+        const volume = parseInt(DOM.volume.value) / 100.0 * 2.5;
+        const textureIntensity = 50; 
+        const butterAmt = parseInt(DOM.butter.value) / 100.0;
+        const lightAngle = parseInt(DOM.lightAngle.value) * Math.PI / 180;
+        
+        // 我们使用三组自定义颜色
+        const foam = hexToRgb(DOM.colorCore.value); 
+        const sideColor = hexToRgb(DOM.colorSide.value); 
+
+        const lkey = outW + '|' + imageVersion;
+        if (cache.lkey !== lkey) {
+            const off = document.createElement('canvas'); off.width = outW; off.height = outH;
+            const offCtx = off.getContext('2d', { willReadFrequently: true }); offCtx.clearRect(0, 0, outW, outH);
+            const imgScale = Math.min(outW / originalImage.width, outH / originalImage.height);
+            const drawW = Math.max(1, Math.round(originalImage.width * imgScale)), drawH = Math.max(1, Math.round(originalImage.height * imgScale));
+            const dx = Math.round((outW - drawW) / 2), dy = Math.round((outH - drawH) / 2);
+            offCtx.drawImage(originalImage, dx, dy, drawW, drawH);
+            const imgData = offCtx.getImageData(0, 0, outW, outH).data;
+
+            let transCount = 0, colorMap = {}, maxCount = 0, bgR = 255, bgG = 255, bgB = 255;
+            const samplePixel = (x, y) => {
+                if (x < 0 || x >= outW || y < 0 || y >= outH) return;
+                const idx = (y * outW + x) * 4;
+                if (imgData[idx+3] < 128) transCount++;
+                else {
+                    const r = imgData[idx], g = imgData[idx+1], b = imgData[idx+2], key = (r>>4)+','+(g>>4)+','+(b>>4);
+                    colorMap[key] = (colorMap[key] || 0) + 1;
+                    if (colorMap[key] > maxCount) { maxCount = colorMap[key]; bgR = r; bgG = g; bgB = b; }
+                }
+            };
+            for (let x = dx; x < dx + drawW; x++) { samplePixel(x, dy); samplePixel(x, dy + drawH - 1); }
+            for (let y = dy + 1; y < dy + drawH - 1; y++) { samplePixel(dx, y); samplePixel(dx + drawW - 1, y); }
+            const isTrans = (drawW*2+drawH*2-4) > 0 && (transCount / (drawW*2+drawH*2-4)) > 0.15;
+            cache.bgDetect = { r: bgR, g: bgG, b: bgB, isTrans }; cache.imgData = imgData; cache.lkey = lkey;
+        }
+
+        const k1 = outW + '|' + thresh + '|' + imageVersion;
+        if (cache.k1 !== k1) {
+            const idata = cache.imgData, bg = cache.bgDetect, bin = (cache.bin && cache.bin.length === size) ? cache.bin : new Uint8Array(size);
+            const tol = Math.max(1, 255 - thresh);
+            let minX = outW, maxX = -1, minY = outH, maxY = -1;
+            for (let y = 0; y < outH; y++) {
+                const o = y * outW; let rowMin = -1, rowMax = -1;
+                for (let x = 0; x < outW; x++) {
+                    const idx = (o + x) * 4, a = idata[idx+3];
+                    let isSub = false;
+                    if (a >= 10) {
+                        if (bg.isTrans) isSub = (a > (255 - tol));
+                        else isSub = (Math.max(Math.abs(idata[idx] - bg.r), Math.abs(idata[idx+1] - bg.g), Math.abs(idata[idx+2] - bg.b)) > tol);
+                    }
+                    bin[o + x] = isSub ? 1 : 0;
+                    if (isSub) { if (rowMin < 0) rowMin = x; rowMax = x; }
+                }
+                if (rowMin >= 0) { if (rowMin < minX) minX = rowMin; if (rowMax > maxX) maxX = rowMax; if (y < minY) minY = y; maxY = y; }
+            }
+            cache.bin = bin; cache.k1 = k1; cache.bbox = maxX < 0 ? null : { minX, maxX, minY, maxY };
+        }
+        
+        const rEdgeMax = Math.round(100 * 0.24 * s), rBlur = Math.floor(outW * 0.012), M = 2 * rEdgeMax + 2 * rBlur + 8, bb = cache.bbox;
+        let x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+        if (bb) { x0 = Math.max(0, bb.minX - M); x1 = Math.min(outW - 1, bb.maxX + M); y0 = Math.max(0, bb.minY - M); y1 = Math.min(outH - 1, bb.maxY + M); }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+
+        const k2 = k1 + '|' + edgeSmooth;
+        if (cache.k2 !== k2) {
+            let m1 = null;
+            if (bb) {
+                m1 = new Uint8Array(cw * ch);
+                for (let y = 0; y < ch; y++) { const src = (y0 + y) * outW + x0; m1.set(cache.bin.subarray(src, src + cw), y * cw); }
+                if (edgeSmooth > 0) {
+                    const sm = boxBlur(new Float32Array(m1), cw, ch, Math.max(1, Math.round(edgeSmooth * 0.24 * s)), 2);
+                    for (let i = 0; i < m1.length; i++) m1[i] = sm[i] > 0.5 ? 1 : 0;
+                }
+            }
+            cache.m1 = m1; cache.k2 = k2;
+        }
+
+        const k3 = k2 + '|' + smoothCurve;
+        if (cache.k3 !== k3) {
+            let m2 = null, aaMask = null;
+            if (bb) {
+                m2 = new Uint8Array(cache.m1); aaMask = new Uint8Array(cw * ch);
+                smoothSubjectMask(m2, cw, ch, smoothCurve * outW / 600, outW, aaMask);
+            }
+            cache.m2 = m2; cache.aaMask = aaMask; cache.k3 = k3;
+        }
+
+        // ============================================
+        // 恢复真实 3D 距离场 (SDF) 运算，保障鼓起的发泡体积感
+        // ============================================
+        if (cache.dkey !== k3) {
+            const inside = (cache.inside && cache.inside.length === size) ? cache.inside : new Uint8Array(size);
+            const smoothDist = (cache.smoothDist && cache.smoothDist.length === size) ? cache.smoothDist : new Float32Array(size);
+            const fullAa = (cache.fullAa && cache.fullAa.length === size) ? cache.fullAa : new Uint8Array(size);
+            const edgeDist = (cache.edgeDist && cache.edgeDist.length === size) ? cache.edgeDist : new Float32Array(size);
+            inside.fill(0); smoothDist.fill(0); fullAa.fill(0); edgeDist.fill(0);
+            let maxD = 0;
+            if (bb) {
+                const m2 = cache.m2, dist = new Float32Array(cw * ch);
+                for (let i = 0; i < dist.length; i++) dist[i] = m2[i] ? 10000 : 0;
+                if (x0 === 0) for (let y = 0; y < ch; y++) if (dist[y * cw] > 0) dist[y * cw] = 1;
+                if (x1 === outW - 1) for (let y = 0; y < ch; y++) if (dist[y * cw + cw - 1] > 0) dist[y * cw + cw - 1] = 1;
+                if (y0 === 0) for (let x = 0; x < cw; x++) if (dist[x] > 0) dist[x] = 1;
+                if (y1 === outH - 1) for (let x = 0; x < cw; x++) if (dist[(ch - 1) * cw + x] > 0) dist[(ch - 1) * cw + x] = 1;
+
+                for (let y = 1; y < ch - 1; y++) { let row = y * cw; for (let x = 1; x < cw - 1; x++) { let i = row + x; if (dist[i] > 0) dist[i] = Math.min(dist[i], dist[i - 1] + 1, dist[i - cw] + 1, dist[i - cw - 1] + 1.414, dist[i - cw + 1] + 1.414); } }
+                for (let y = ch - 2; y >= 1; y--) { let row = y * cw; for (let x = cw - 2; x >= 1; x--) { let i = row + x; if (dist[i] > 0) dist[i] = Math.min(dist[i], dist[i + 1] + 1, dist[i + cw] + 1, dist[i + cw + 1] + 1.414, dist[i + cw - 1] + 1.414); } }
+                const insideCrop = new Uint8Array(cw * ch);
+                for (let i = 0; i < dist.length; i++) { if (dist[i] > 0) insideCrop[i] = 1; if (dist[i] > maxD && dist[i] < 10000) maxD = dist[i]; }
+                const edgeBlur = boxBlur(dist, cw, ch, Math.max(1, Math.round(2 * s)), 1), blurred = boxBlur(dist, cw, ch, rBlur, 2);
+                for (let y = 0; y < ch; y++) {
+                    const dst = (y0 + y) * outW + x0;
+                    smoothDist.set(blurred.subarray(y * cw, (y + 1) * cw), dst); edgeDist.set(edgeBlur.subarray(y * cw, (y + 1) * cw), dst);
+                    inside.set(insideCrop.subarray(y * cw, (y + 1) * cw), dst); fullAa.set(cache.aaMask.subarray(y * cw, (y + 1) * cw), dst); 
+                }
+            }
+            if (maxD < 1) maxD = 1;
+            cache.dkey = k3; cache.smoothDist = smoothDist; cache.edgeDist = edgeDist; cache.inside = inside; cache.fullAa = fullAa; cache.maxD = maxD;
+        }
+        const smoothDist = cache.smoothDist, edgeDist = cache.edgeDist, inside = cache.inside, maxD = cache.maxD;
+        
+        ensureNoise(cache, outW, outH);
+
+        const bevelR = 40 * s; 
+        const hkey = k3 + '|' + volume;
+        if (cache.hkey !== hkey) {
+            const hm = (cache.hm && cache.hm.length === size) ? cache.hm : new Float32Array(size); hm.fill(0);
+            if (bb) {
+                for (let y = y0; y <= y1; y++) {
+                    const row = y * outW;
+                    for (let x = x0; x <= x1; x++) {
+                        const i = row + x;
+                        if (smoothDist[i] > 0.01) {
+                            let normalizedD = smoothDist[i] / maxD;
+                            if (normalizedD > 1.0) normalizedD = 1.0;
+                            const nx2 = 1.0 - normalizedD;
+                            hm[i] = Math.sqrt(1.0 - nx2 * nx2) * volume * 2.0;
+                        }
+                        if (inside[i]) {
+                            let t = edgeDist[i] / bevelR;
+                            if (t > 1) t = 1;
+                            const u = 1 - t;
+                            hm[i] += Math.sqrt(1 - u * u) * volume * 1.0;
+                        }
+                    }
+                }
+            }
+            cache.hm = hm; cache.hkey = hkey;
+        }
+        const heightMap = cache.hm;
+
+        let pixels = cache.pixels;
+        if (!pixels || pixels.length !== size * 4) { pixels = new Uint8ClampedArray(size * 4); cache.pixels = pixels; }
+        else pixels.fill(0);
+
+        // ============================================
+        // Pop-Art Riso 光照着色阶段 (提取法线，两色调分离)
+        // ============================================
+        const lh = Math.sqrt(0.7 * 0.7 + 0.5 * 0.5);
+        let lx = lh * Math.cos(lightAngle), ly = lh * Math.sin(lightAngle), lz = 0.5; 
+        const llen = Math.sqrt(lx*lx + ly*ly + lz*lz);
+        lx/=llen; ly/=llen; lz/=llen;
+
+        const normalGain = 200 * s; 
+
+        if (bb) {
+            const ya = Math.max(1, y0), yb = Math.min(outH - 2, y1), xa = Math.max(1, x0), xb = Math.min(outW - 2, x1);
+            const fullAa = cache.fullAa; 
+            for (let y = ya; y <= yb; y++) {
+                const row = y * outW;
+                
+                // 为了让高分辨率下导出的噪波密度以及形状精准对应在预览尺寸，计算其在基础逻辑网格上的基准点
+                let gridY = y;
+                if (grainScale !== 1) gridY = y / grainScale | 0;
+                const gridRow = gridY * baseW;
+
+                for (let x = xa; x <= xb; x++) {
+                    const idx = row + x, aaAlpha = fullAa[idx];
+                    if (aaAlpha === 0) continue; 
+
+                    let gridIdx = idx;
+                    if (grainScale !== 1) gridIdx = gridRow + (x / grainScale | 0);
+
+                    // 基于逻辑尺寸生成固定的空间散列噪点
+                    let hh1 = Math.imul(gridIdx ^ 0x9E3779B9, 0x85EBCA6B);
+                    hh1 ^= hh1 >>> 13; hh1 = Math.imul(hh1, 0xC2B2AE35); hh1 ^= hh1 >>> 16;
+                    const rn1 = ((hh1 >>> 0) / 4294967296 - 0.5);
+
+                    let hh2 = Math.imul(gridIdx ^ 0x738A941F, 0x85EBCA6B);
+                    hh2 ^= hh2 >>> 13; hh2 = Math.imul(hh2, 0xC2B2AE35); hh2 ^= hh2 >>> 16;
+                    const rn2 = ((hh2 >>> 0) / 4294967296 - 0.5);
+
+                    // 1. 根据高度场差值计算 3D 表面法线 
+                    // [修复] 此处务必使用 previewS 而非缩放后的 s 作为噪波增幅系数，以此保证其振幅与主画面永远维持相同比例，防止肌理发黑溢出。
+                    let nx = (heightMap[idx - 1] - heightMap[idx + 1]) * normalGain
+                           + rn1 * textureIntensity * 0.25 * previewS;
+                    let ny = (heightMap[idx - outW] - heightMap[idx + outW]) * normalGain
+                           + rn2 * textureIntensity * 0.25 * previewS;
+
+                    const inv = 1.0 / Math.sqrt(nx*nx + ny*ny + 1.0);
+                    nx *= inv; ny *= inv;
+                    const nz = inv; 
+
+                    // 2. 计算光照与波普分割阈值
+                    let alignWithLight = nx * lx + ny * ly; 
+                    
+                    // 加入噪点抖动，产生类似于丝网/胶印的锯齿边缘毛边
+                    let boundaryDither = (rn1 * 0.6 + rn2 * 0.4) * (0.1 + butterAmt * 0.8);
+                    
+                    let isSteepEdge = nz < 0.85 + boundaryDither * 0.2; 
+                    let isShadowSide = isSteepEdge && (alignWithLight + boundaryDither < 0.05);
+
+                    let finalR, finalG, finalB;
+                    if (isShadowSide) {
+                        finalR = sideColor[0]; finalG = sideColor[1]; finalB = sideColor[2];
+                    } else {
+                        finalR = foam[0]; finalG = foam[1]; finalB = foam[2];
+                    }
+
+                    // 3. 施加纯粹的印刷噪波颗粒感 (Grain)
+                    let grain = (rn1 * 0.75 + rn2 * 0.25) * textureIntensity * 1.2;
+
+                    finalR += grain;
+                    finalG += grain;
+                    finalB += grain;
+
+                    const pIdx = idx * 4;
+                    pixels[pIdx]   = finalR < 0 ? 0 : (finalR > 255 ? 255 : finalR);
+                    pixels[pIdx+1] = finalG < 0 ? 0 : (finalG > 255 ? 255 : finalG);
+                    pixels[pIdx+2] = finalB < 0 ? 0 : (finalB > 255 ? 255 : finalB);
+                    pixels[pIdx+3] = aaAlpha; 
+                }
+            }
+        }
+
+        if (release) { cache.imgData = null; cache.bgDetect = null; cache.bin = null; cache.m1 = null; cache.m2 = null; }
+
+        return { pixels, W: outW, H: outH };
+    }
+
+    function makeImageData(pixels, w, h) {
+        try { return new ImageData(pixels, w, h); }
+        catch (e) { const id = ctx.createImageData(w, h); id.data.set(pixels); return id; }
+    }
+    
+    const previewLayer = document.createElement('canvas');
+    const previewLayerCtx = previewLayer.getContext('2d');
+    let hasLayer = false;
+
+    function composeCanvas() {
+        ctx.fillStyle = DOM.colorBg.value; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (hasLayer && originalImage.src && previewLayer.width > 0) {
+            ctx.drawImage(previewLayer, Math.round(moveX * canvas.width), Math.round(moveY * canvas.width));
+        }
+    }
+
+    function renderEffect() {
+        if (!originalImage.src) return;
+        const res = renderFoamSync(canvas.width, canvas.height, cacheMain);
+        if (previewLayer.width !== res.W || previewLayer.height !== res.H) { previewLayer.width = res.W; previewLayer.height = res.H; }
+        previewLayerCtx.putImageData(makeImageData(res.pixels, res.W, res.H), 0, 0);
+        hasLayer = true; composeCanvas();
+    }
+
+    // --- 拖拽交互 ---
+    let composePending = false;
+    function scheduleCompose() {
+        if (composePending) return;
+        composePending = true; requestAnimationFrame(() => { composePending = false; composeCanvas(); });
+    }
+    let dragging = false, dragLastX = 0, dragLastY = 0;
+    function dragStart(x, y) { if (!originalImage.src) return false; dragging = true; dragLastX = x; dragLastY = y; canvas.style.cursor = 'grabbing'; return true; }
+    function dragMove(x, y) {
+        if (!dragging) return;
+        const rect = canvas.getBoundingClientRect(); if (!rect.width) return;
+        const k = 1 / rect.width; moveX += (x - dragLastX) * k; moveY += (y - dragLastY) * k;
+        moveX = Math.max(-1, Math.min(1, moveX)); moveY = Math.max(-1.34, Math.min(1.34, moveY));
+        dragLastX = x; dragLastY = y; scheduleCompose();
+    }
+    function dragEnd() { if (!dragging) return; dragging = false; canvas.style.cursor = originalImage.src ? 'grab' : 'default'; }
+
+    if (window.PointerEvent) {
+        canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; if (dragStart(e.clientX, e.clientY)) { try { canvas.setPointerCapture(e.pointerId); } catch(err){} e.preventDefault(); } });
+        canvas.addEventListener('pointermove', (e) => { if (dragging) { dragMove(e.clientX, e.clientY); e.preventDefault(); } });
+        canvas.addEventListener('pointerup', dragEnd); canvas.addEventListener('pointercancel', dragEnd);
+    } else {
+        canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && dragStart(e.clientX, e.clientY)) e.preventDefault(); });
+        window.addEventListener('mousemove', (e) => dragMove(e.clientX, e.clientY)); window.addEventListener('mouseup', dragEnd);
+        canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 1 && dragStart(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault(); }, false);
+        canvas.addEventListener('touchmove', (e) => { if (dragging && e.touches.length === 1) { dragMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); } }, false);
+        canvas.addEventListener('touchend', dragEnd, false); canvas.addEventListener('touchcancel', dragEnd, false);
+    }
+    canvas.addEventListener('dblclick', () => { if (!originalImage.src) return; moveX = 0; moveY = 0; scheduleCompose(); });
+
+    // --- 画布自适应 ---
+    function fitCanvas() {
+        const area = DOM.canvasArea, cs = window.getComputedStyle(area);
+        const availW = area.clientWidth - (parseFloat(cs.paddingLeft)||0) - (parseFloat(cs.paddingRight)||0);
+        const availH = area.clientHeight - (parseFloat(cs.paddingTop)||0) - (parseFloat(cs.paddingBottom)||0);
+        if (!(availW > 50 && availH > 50)) return false;
+        const dpr = window.devicePixelRatio || 1, unit = Math.min(availW / 3, availH / 4);                 
+        let W = Math.floor(unit * 3 * dpr / 3) * 3; W = Math.max(300, Math.min(1500, W)); const H = W / 3 * 4;
+        let cssW = W / dpr; if (cssW > unit * 3 + 0.5 || W === 1500 || W === 300) cssW = unit * 3;
+        canvas.style.width = cssW + 'px'; canvas.style.height = (cssW / 3 * 4) + 'px';
+        if (W === canvas.width && H === canvas.height) return false;
+        canvas.width = W; canvas.height = H; return true;
+    }
+    let resizeTimer = null;
+    window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (fitCanvas()) { if (originalImage.src) renderEffect(); else composeCanvas(); scheduleIdle(prewarmNoise); } }, 80); });
+    function prewarmNoise() { try { ensureNoise(cacheMain, canvas.width, canvas.height); } catch (e) {} }
+    function scheduleIdle(fn) { if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 500 }); else setTimeout(fn, 60); }
+
+    // --- 导出 ---
+    function canvasToBlob(cv, type, quality, cb) {
+        if (cv.toBlob) { cv.toBlob(cb, type, quality); return; }
+        const data = atob(cv.toDataURL(type, quality).split(',')[1]), arr = new Uint8Array(data.length);
+        for (let i = 0; i < data.length; i++) arr[i] = data.charCodeAt(i); cb(new Blob([arr], { type: type }));
+    }
+    function saveBlob(blob, name) {
+        if (window.navigator && window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(blob, name); return; }
+        const URLObj = window.URL || window.webkitURL, url = URLObj.createObjectURL(blob), a = document.createElement('a');
+        if (typeof a.download === 'undefined') { window.open(url, '_blank'); return; }
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URLObj.revokeObjectURL(url), 4000);
+    }
+    
+    // 直接渲染高分辨率 A3 实时图层保存，确保像素级别的 100% 完全一致
+    function downloadImage(format) {
+        if(!originalImage.src) return alert('请先上传图片');
+        const btn = DOM[format === 'jpg' ? 'btnJpg' : 'btnPng']; 
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerText = '生成中...'; 
+        
+        setTimeout(() => {
+            try {
+                // 设定为A3可印刷质量高清精度 (按原比例3:4放大到 3600x4800，可满足300DPI标准印刷需求)
+                const outW = 3600;
+                const outH = 4800;
+                const outCanvas = document.createElement('canvas'); 
+                outCanvas.width = outW; 
+                outCanvas.height = outH; 
+                const oc = outCanvas.getContext('2d');
+                
+                // 维持原有背景色填充逻辑结构
+                if (format === 'jpg') { 
+                    oc.fillStyle = DOM.colorBg.value; 
+                    oc.fillRect(0, 0, outW, outH); 
+                }
+                
+                // 独立缓存池运算：通过将 canvas.width（当前预览宽度）传入 baseW 形参，完美锁定原有的肌理噪波分布比例
+                const exportCache = {};
+                const res = renderFoamSync(outW, outH, exportCache, true, canvas.width);
+                
+                if (res.W > 0 && res.H > 0) {
+                    const tempLayer = document.createElement('canvas');
+                    tempLayer.width = res.W;
+                    tempLayer.height = res.H;
+                    tempLayer.getContext('2d').putImageData(makeImageData(res.pixels, res.W, res.H), 0, 0);
+                    
+                    oc.drawImage(tempLayer, Math.round(moveX * outW), Math.round(moveY * outW));
+                }
+                
+                canvasToBlob(outCanvas, format === 'jpg' ? 'image/jpeg' : 'image/png', format === 'jpg' ? 1.0 : undefined, (blob) => {
+                    saveBlob(blob, 'pop_art_A3_' + Date.now() + '.' + format); 
+                    outCanvas.width = 1; outCanvas.height = 1; 
+                    btn.disabled = false;
+                    btn.innerText = originalText;
+                });
+            } catch (err) { 
+                console.error(err);
+                alert("导出异常（可能因生成A3高清图引发设备内存不足），请尝试更换性能更好的设备重试"); 
+                btn.disabled = false; 
+                btn.innerText = originalText;
+            }
+        }, 50); 
+    }
+
+    (function init() {
+        if (!canvas.getContext || typeof Uint8ClampedArray === 'undefined' || !(window.URL || window.webkitURL)) { alert('请升级浏览器'); return; }
+        fitCanvas(); composeCanvas(); scheduleIdle(prewarmNoise);
+    })();
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
